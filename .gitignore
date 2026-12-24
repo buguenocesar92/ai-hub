@@ -23,3 +23,6 @@ backups/
 config/hosts.yaml
 config/tools.yaml
 config/pipelines.yaml
+
+# Evidencia del flujo de arquitecto (local)
+.superpowers/

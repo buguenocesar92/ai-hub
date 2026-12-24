@@ -91,6 +91,24 @@ class MCPRegistrar:
     # ------------------------------------------------------------------ #
     # registro
     # ------------------------------------------------------------------ #
+    def _nombres_en_claude(self) -> set[str]:
+        """Nombres de MCP ya registrados en la config de Claude."""
+        if not self.claude_config.exists():
+            return set()
+        try:
+            data = json.loads(self.claude_config.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return set()
+        servers = data.get("mcpServers") if isinstance(data, dict) else None
+        return set(servers) if isinstance(servers, dict) else set()
+
+    @staticmethod
+    def _nombre_de_comando(cmd: list[str]) -> str:
+        """Extrae el nombre del servidor MCP de un comando `claude mcp add`."""
+        if "--" in cmd:
+            return cmd[cmd.index("--") - 1]
+        return cmd[-2]
+
     def build_claude_commands(self) -> list[list[str]]:
         """Comandos `claude mcp add` para los MCP con target claude."""
         cmds = []
@@ -188,7 +206,17 @@ class MCPRegistrar:
     def sync(self, dry_run: bool = False) -> dict:
         """Registra los MCP declarados en los clientes que los piden."""
         results: list[dict] = []
+        ya_registrados = self._nombres_en_claude()
         for cmd in self.build_claude_commands():
+            nombre = self._nombre_de_comando(cmd)
+            if nombre in ya_registrados:
+                results.append({
+                    "target": "claude",
+                    "cmd": cmd,
+                    "ok": True,
+                    "detail": "ya registrado en Claude",
+                })
+                continue
             if dry_run:
                 results.append({"target": "claude", "cmd": cmd, "dry_run": True, "ok": True})
             elif not shutil.which("claude"):
