@@ -13,6 +13,7 @@ escribir, queda una copia `.bak-<timestamp>`.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -29,7 +30,9 @@ class MCPRegistrar:
 
     def __init__(self, tools_cfg: dict):
         self.tools = tools_cfg.get("tools", {})
-        self.codex_config = Path("~/.codex/config.toml").expanduser()
+        # CODEX_HOME lo respeta Codex y lo respeta el doctor: misma ruta para
+        # los dos, o el diagnóstico y el registro leen archivos distintos.
+        self.codex_config = Path(os.environ.get("CODEX_HOME", "~/.codex")).expanduser() / "config.toml"
         self.antigravity_config = Path("~/.gemini/antigravity/mcp_config.json").expanduser()
         self.claude_config = Path("~/.claude/.config.json").expanduser()
 

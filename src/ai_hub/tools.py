@@ -189,3 +189,23 @@ def tool_from_catalog(tool_id: str, **overrides: Any) -> dict:
         else:
             cfg[key] = value
     return cfg
+
+
+def merge_tool_config(existente: dict, catalogo: dict) -> dict:
+    """Fusiona la entrada ya declarada con la del catálogo.
+
+    La entrada existente manda: reinstalar una herramienta no debe borrar sus
+    bloques `mcp:`, `remotes:` o `known_notebooks:`, que el catálogo no
+    conoce. Solo los campos que la entrada no declara se toman del catálogo.
+    """
+    import copy
+
+    merged = copy.deepcopy(catalogo)
+    for key, value in (existente or {}).items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            combined = copy.deepcopy(merged[key])
+            combined.update(value)
+            merged[key] = combined
+        else:
+            merged[key] = value
+    return merged

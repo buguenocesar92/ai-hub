@@ -154,6 +154,19 @@ def _detalle_breve(bruto: str) -> str:
     return primera[:120] + ("…" if len(primera) > 120 else "")
 
 
+def binario_de_check_cmd(check_cmd: list[str]) -> str | None:
+    """Binario real que comprueba un `check_cmd`.
+
+    `["which", "heygen"]` comprueba `heygen`, no `which`: preguntar por `which`
+    siempre da que está instalado.
+    """
+    if not check_cmd:
+        return None
+    if check_cmd[0] in ("which", "command", "type") and len(check_cmd) > 1:
+        return check_cmd[1]
+    return check_cmd[0]
+
+
 def run_doctor(tools_cfg: dict, hosts_cfg: dict, dry_run: bool = False) -> dict:
     """Diagnóstico de herramientas y hosts."""
     from ai_hub.sync.ssh_sync import SSHSyncEngine
@@ -173,8 +186,9 @@ def run_doctor(tools_cfg: dict, hosts_cfg: dict, dry_run: bool = False) -> dict:
         cmd_ok = False
         cmd_detail = "sin check_cmd"
         if check_cmd:
-            if not shutil.which(check_cmd[0]):
-                cmd_detail = f"binario '{check_cmd[0]}' no encontrado"
+            binario = binario_de_check_cmd(check_cmd)
+            if binario and not shutil.which(binario):
+                cmd_detail = f"binario '{binario}' no encontrado"
             elif dry_run:
                 cmd_ok = True
                 cmd_detail = f"dry-run: {' '.join(check_cmd)}"

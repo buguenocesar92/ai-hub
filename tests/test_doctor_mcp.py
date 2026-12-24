@@ -84,7 +84,9 @@ def test_mcp_registro_reporta_donde_falta(home):
     assert "codex" in row["missing_targets"]
 
 
-def test_sync_escribe_en_codex_sin_tocar_el_resto(home):
+def test_sync_escribe_en_codex_sin_tocar_el_resto(home, monkeypatch):
+    # la CLI de Claude no debe ejecutarse de verdad en un test
+    monkeypatch.setattr("ai_hub.mcp.registrar.shutil.which", lambda _n: None)
     registrar = MCPRegistrar(TOOLS)
     registrar.codex_config = home / "codex" / "config.toml"
     registrar.antigravity_config = home / "antigravity.json"
@@ -96,7 +98,8 @@ def test_sync_escribe_en_codex_sin_tocar_el_resto(home):
     assert texto.count(BEGIN_MARKER) == 1
 
 
-def test_sync_dos_veces_no_duplica_el_bloque(home):
+def test_sync_dos_veces_no_duplica_el_bloque(home, monkeypatch):
+    monkeypatch.setattr("ai_hub.mcp.registrar.shutil.which", lambda _n: None)
     registrar = MCPRegistrar(TOOLS)
     registrar.codex_config = home / "codex" / "config.toml"
     registrar.antigravity_config = home / "antigravity.json"

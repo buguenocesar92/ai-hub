@@ -183,8 +183,10 @@ def pipeline(
         raise typer.Exit(code=1)
     if as_json:
         _emit(result, True)
-        return
+        raise typer.Exit(code=0 if result.get("ok", True) else 1)
     console.print_json(data=result)
+    if not result.get("ok", True):
+        raise typer.Exit(code=1)
 
 
 @app.command()

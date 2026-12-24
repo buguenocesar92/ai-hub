@@ -13,6 +13,7 @@ import shutil
 from typing import Any, Callable
 
 from ai_hub import config, tools as tools_mod
+from ai_hub.doctor import binario_de_check_cmd
 
 Ask = Callable[..., Any]
 
@@ -44,8 +45,7 @@ def detect_binaries(catalog: dict[str, dict] | None = None) -> dict[str, bool]:
     catalog = catalog or tools_mod.CATALOG
     found: dict[str, bool] = {}
     for tool_id, cfg in catalog.items():
-        check_cmd = cfg.get("check_cmd") or []
-        binary = check_cmd[0] if check_cmd else None
+        binary = binario_de_check_cmd(cfg.get("check_cmd") or [])
         found[tool_id] = bool(binary and shutil.which(binary))
     return found
 
@@ -116,12 +116,18 @@ def plan_init(
 
 
 def apply_init(plan: dict[str, Any], *, dry_run: bool = False) -> dict[str, Any]:
-    """Escribe en `config/tools.yaml` las herramientas del plan."""
+    """Escribe en `config/tools.yaml` las herramientas del plan.
+
+    Fusiona con lo ya declarado: reinstalar no puede borrar los bloques `mcp:`
+    o `known_notebooks:` que el catálogo no conoce.
+    """
     written: list[str] = []
     errors: list[str] = []
+    existentes = tools_mod.list_tools()
     for change in plan.get("changes", []):
         tool_id = change["tool"]
-        result = tools_mod.add_tool(tool_id, change["config"], force=True, dry_run=dry_run)
+        definicion = tools_mod.merge_tool_config(existentes.get(tool_id, {}), change["config"])
+        result = tools_mod.add_tool(tool_id, definicion, force=True, dry_run=dry_run)
         if result["ok"]:
             written.append(tool_id)
         else:
