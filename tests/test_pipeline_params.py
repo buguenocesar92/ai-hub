@@ -18,6 +18,8 @@ def calls(monkeypatch):
         return subprocess.CompletedProcess(argv, 0, stdout="ok", stderr="")
 
     monkeypatch.setattr(pipelines.subprocess, "run", fake_run)
+    # el resultado no puede depender de qué ejecutables haya en la máquina
+    monkeypatch.setattr(pipelines.shutil, "which", lambda _name: "/usr/bin/" + _name)
     return recorded
 
 
