@@ -30,7 +30,16 @@ CONFIG_FILES = {
 
 
 def config_path(filename: str) -> Path:
-    """Ruta de un archivo de configuración dentro de `config/`."""
+    """Ruta de un archivo de configuración.
+
+    Se busca en cascada: el directorio configurado (`AI_HUB_CONFIG_DIR`, que
+    por defecto es el `config/` del repo) y el del usuario. Así el mismo
+    binario funciona en el repo y en un contenedor que monta su configuración.
+    """
+    candidates = [CONFIG_DIR, Path("~/.config/ai-hub/config").expanduser()]
+    for candidate in candidates:
+        if (candidate / filename).exists():
+            return candidate / filename
     return CONFIG_DIR / filename
 
 
@@ -61,6 +70,9 @@ def save_yaml(filename: str, data: dict, mode: int = 0o644) -> Path:
     lector concurrente ve la versión anterior o la nueva, nunca una mezcla.
     """
     target = config_path(filename)
+    if not target.exists():
+        # archivo nuevo: va al directorio configurado
+        target = CONFIG_DIR / filename
     target.parent.mkdir(parents=True, exist_ok=True)
     payload = dump_yaml(data)
     fd, tmp_name = tempfile.mkstemp(dir=str(target.parent), prefix=f".{target.name}.", suffix=".tmp")

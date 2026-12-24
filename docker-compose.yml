@@ -35,5 +35,10 @@ services:
       - type: bind
         source: ./workspace
         target: /workspace
+      # Configuración del hub del repo (plantillas y ajustes del clon local).
+      - type: bind
+        source: ./config
+        target: /home/app/.config/ai-hub/config
+        read_only: true
     working_dir: /workspace
     command: ["doctor", "--json"]
