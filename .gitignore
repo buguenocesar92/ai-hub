@@ -17,3 +17,8 @@ rclone.conf
 backups/
 *.bak
 *.tmp
+
+# Configuración personal local (no subir a GitHub)
+config/hosts.yaml
+config/tools.yaml
+config/pipelines.yaml
