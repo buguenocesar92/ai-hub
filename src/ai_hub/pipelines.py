@@ -29,7 +29,8 @@ DEFAULT_TIMEOUT = 60
 #: Tiempo máximo de los pasos que descargan o generan cosas.
 LONG_TIMEOUT = 180
 
-_TEMPLATE = re.compile(r"\{\{steps\.([^.}]+)\.([^}]+)\}\}")
+#: Plantilla de interpolación: `{{steps.<paso>.<campo>}}` o `{{params.<clave>}}`.
+_TEMPLATE = re.compile(r"\{\{([^{}]+)\}\}")
 
 
 # --------------------------------------------------------------------------- #
@@ -53,6 +54,19 @@ def _run(argv: list[str], timeout: int = DEFAULT_TIMEOUT, env: dict[str, str] | 
     }
 
 
+def _parse_ref(text: str) -> tuple[str, str | None, str] | None:
+    """Parte una referencia `{{steps.<paso>.<campo>}}` o `{{params.<clave>}}`."""
+    match = _TEMPLATE.fullmatch(text.strip())
+    if not match:
+        return None
+    parts = [p.strip() for p in match.group(1).split(".")]
+    if len(parts) == 2:
+        return parts[0], None, parts[1]
+    if len(parts) == 3:
+        return parts[0], parts[1], parts[2]
+    return None
+
+
 def _resolve(value: Any, results: dict[str, dict]) -> Any:
     """Sustituye `{{steps.<paso>.<campo>}}` por el valor del paso anterior.
 
@@ -60,13 +74,13 @@ def _resolve(value: Any, results: dict[str, dict]) -> Any:
     valor queda como `None` y `resuelto` es False.
     """
     if isinstance(value, str):
-        match = _TEMPLATE.fullmatch(value)
-        if match:
-            step = results.get(match.group(1))
+        ref = _parse_ref(value)
+        if ref:
+            source, name, field = ref
+            step = results.get(name if name is not None else source)
             if not step:
                 return None, False
             out = step.get("output") or {}
-            field = match.group(2)
             if field not in out:
                 return None, False
             resolved = out[field]
