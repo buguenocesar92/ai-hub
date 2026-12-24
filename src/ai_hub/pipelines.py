@@ -44,6 +44,8 @@ _ALLOWED_EXECUTABLES: dict[str, list[str]] = {
 DEFAULT_TIMEOUT = 60
 #: Tiempo máximo de los pasos que descargan o generan cosas.
 LONG_TIMEOUT = 180
+#: Redactar con un modelo takes minutes: va aparte del resto.
+DRAFT_TIMEOUT = 600
 
 #: Plantilla de interpolación: `{{steps.<paso>.<campo>}}` o `{{params.<clave>}}`.
 _TEMPLATE = re.compile(r"\{\{([^{}]+)\}\}")
@@ -574,7 +576,7 @@ def _action_draft_report(ctx: dict) -> dict:
         return {"ok": True, "cmd": argv, "dry_run": True, "detail": "dry-run"}
     if not shutil.which(executable):
         return {"ok": False, "cmd": argv, "detail": f"el ejecutable '{executable}' no está en el PATH"}
-    res = _run(argv, timeout=LONG_TIMEOUT, stdin=str(prompt))
+    res = _run(argv, timeout=DRAFT_TIMEOUT, stdin=str(prompt))
     if not res["ok"]:
         return {"ok": False, "cmd": argv, "detail": res["stderr"] or "el modelo no devolvió salida"}
     destino, motivo = _ruta_de_salida_segura(out)
