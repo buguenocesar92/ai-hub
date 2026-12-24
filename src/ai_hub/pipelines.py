@@ -20,6 +20,7 @@ import shlex
 import subprocess
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any, Callable
 
 from ai_hub import config
@@ -28,6 +29,9 @@ from ai_hub.auth.common import redact
 #: Hosts a los que se puede enviar la clave de una API. La clave viaja en una
 #: cabecera: mandarla a otro host sería filtrarla.
 ALLOWED_API_HOSTS = {"api.heygen.com"}
+
+#: Ejecutables que se pueden lanzar desde un pipeline: sin rutas ni banderas.
+_EXECUTABLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 #: Tiempo máximo por defecto de un paso.
 DEFAULT_TIMEOUT = 60
@@ -478,8 +482,46 @@ def _action_heygen_download(ctx: dict) -> dict:
     }
 
 
+def _action_draft_report(ctx: dict) -> dict:
+    """Redacta un documento con un LLM de línea de comandos.
+
+    A diferencia de `shell`, no hay shell: se invoca un ejecutable fijo con un
+    argv, así que un parámetro del usuario nunca se interpreta como comando.
+    """
+    params = ctx["params"]
+    prompt = params.get("prompt")
+    out = params.get("out")
+    missing = _require(params, "prompt", "out")
+    if missing:
+        return {"ok": False, "detail": f"falta el parámetro '{missing}'", "cmd": None}
+    executable = str(params.get("executable") or "claude")
+    if not _EXECUTABLE_RE.match(executable):
+        return {"ok": False, "detail": f"ejecutable no válido: {executable!r}", "cmd": None}
+    argv = [executable, "-p", str(prompt)]
+    if ctx["dry_run"]:
+        return {"ok": True, "cmd": argv, "dry_run": True, "detail": "dry-run"}
+    if not shutil.which(executable):
+        return {"ok": False, "cmd": argv, "detail": f"el ejecutable '{executable}' no está en el PATH"}
+    res = _run(argv, timeout=LONG_TIMEOUT)
+    if not res["ok"]:
+        return {"ok": False, "cmd": argv, "detail": res["stderr"] or "el modelo no devolvió salida"}
+    destination = Path(str(out)).expanduser().resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(res["stdout"] + "\n", encoding="utf-8")
+    return {
+        "ok": True,
+        "cmd": argv,
+        "detail": f"documento escrito en {destination}",
+        "output": {"path": str(destination)},
+    }
+
+
 def _action_shell(ctx: dict) -> dict:
-    """Ejecuta un comando explícito del config del usuario."""
+    """Ejecuta un comando explícito del config del usuario.
+
+    Es una vía de escape: el comando viene del config local, que es de confianza.
+    Para contenido que venga de un parámetro, usar `draft_report`, que no usa shell.
+    """
     command = ctx["params"].get("command")
     if not command:
         return {"ok": False, "detail": "falta el parámetro 'command'", "cmd": None}
@@ -507,6 +549,7 @@ STEP_HANDLERS: dict[str, Callable[[dict], dict]] = {
     "canva_export": _action_canva_export,
     "heygen_video": _action_heygen_video,
     "heygen_download": _action_heygen_download,
+    "draft_report": _action_draft_report,
     "shell": _action_shell,
 }
 

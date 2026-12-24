@@ -86,9 +86,10 @@ pipelines:
         question: '{{params.context_question}}'
     - name: Redactar la propuesta
       tool: notebooklm
-      action: shell
+      action: draft_report
       params:
-        command: '{{params.draft_command}}'
+        prompt: '{{params.prompt}}'
+        out: '{{params.report}}'
     - name: Subir la propuesta
       tool: rclone
       action: rclone_copy

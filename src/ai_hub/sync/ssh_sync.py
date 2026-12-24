@@ -34,6 +34,24 @@ mv -f -- "$tmp" "$dst"
 #: Solo se aceptan modos octales estrictos.
 _MODE_RE = re.compile(r"^0?[0-7]{3}$")
 
+#: Destino SSH: usuario@host, sin espacios, guiones iniciales ni caracteres de control.
+#: Un `ssh_target` malicioso (por ejemplo `-oProxyCommand=...`) se convertiría en
+#: una opción de ssh: por eso se valida antes de tocar el argv.
+_SSH_USER_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_SSH_HOST_RE = re.compile(r"^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,254}|\[[0-9A-Fa-f:.]+\])$")
+
+
+def validate_ssh_target(target: str) -> str:
+    """Valida un destino SSH antes de usarlo como argumento de `ssh`."""
+    if not target or target.startswith("-"):
+        raise ValueError(f"destino SSH no válido: {target!r}")
+    if any(ch.isspace() or ord(ch) < 32 for ch in target):
+        raise ValueError(f"destino SSH no válido: {target!r}")
+    user, sep, host = target.partition("@")
+    if not sep or not _SSH_USER_RE.match(user) or not _SSH_HOST_RE.match(host):
+        raise ValueError(f"destino SSH no válido: {target!r}")
+    return target
+
 
 class SSHSyncEngine:
     """Ejecuta comandos locales y remotos, y copia archivos al host remoto."""
@@ -45,7 +63,10 @@ class SSHSyncEngine:
         host = self.hosts.get(host_name)
         if not host:
             raise KeyError(f"Host no encontrado en hosts.yaml: {host_name}")
-        return host.get("ssh_target")
+        target = host.get("ssh_target")
+        if target:
+            validate_ssh_target(target)
+        return target
 
     # ------------------------------------------------------------------ #
     # ejecución
