@@ -1,0 +1,6 @@
+[Unit]
+Description=Sincronización automática de sesiones y credenciales ai-hub hacia xeon-x99
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ai-hub sync --host xeon-x99

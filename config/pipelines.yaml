@@ -1,0 +1,27 @@
+pipelines:
+  research_to_notebook:
+    description: "Verifica Drive y NotebookLM para flujos de investigación"
+    steps:
+      - name: "Verificar drive"
+        tool: "rclone"
+        action: "check"
+      - name: "Validar sesión notebooklm"
+        tool: "notebooklm"
+        action: "check"
+
+  design_to_video:
+    description: "Valida Canva CLI y HeyGen para flujos de diseño y video"
+    steps:
+      - name: "Verificar Canva CLI (--lite)"
+        tool: "canva"
+        action: "check"
+      - name: "Verificar HeyGen (CLI / MCP / API Key)"
+        tool: "heygen"
+        action: "check"
+
+  full_infra_audit:
+    description: "Audita auth, MCPs y conectividad local + remota"
+    steps:
+      - name: "Doctor local y remoto"
+        tool: "doctor"
+        action: "run"
