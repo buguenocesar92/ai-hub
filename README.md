@@ -1,17 +1,25 @@
 # ai-hub
 
-CLI + MCP + Skills unificado para ThinkPad E490 y `xeon-x99`.
+CLI + MCP + Skills unificado para orquestar herramientas de IA, almacenamiento y automatización en entornos híbridos (local + servidor remoto SSH).
 
-## Instalación
-    cd ~/Dev/personal/ai-hub
+## Instalación rápida
+
+    git clone https://github.com/buguenocesar92/ai-hub.git
+    cd ai-hub
+    cp config/hosts.example.yaml config/hosts.yaml
+    cp config/tools.example.yaml config/tools.yaml
+    cp config/pipelines.example.yaml config/pipelines.yaml
     uv tool install -e .
 
-## Uso rápido
+Edita `config/hosts.yaml` y `config/tools.yaml` con tus servidores y herramientas, y luego ejecuta:
+
+    ai-hub doctor
+
+## Comandos principales
+
     ai-hub doctor
     ai-hub auth
     ai-hub mcp status
-    ai-hub sync --host xeon-x99 --dry-run
+    ai-hub mcp sync --dry-run
+    ai-hub sync --host <tu-host> --dry-run
     ai-hub pipeline full_infra_audit --dry-run
-
-## Agregar una nueva herramienta
-Añade una entrada en `config/tools.yaml` (con `auth_type`, `check_cmd` y `mcp`), ejecuta `ai-hub mcp sync` y luego `ai-hub doctor`.

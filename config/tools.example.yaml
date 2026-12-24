@@ -29,7 +29,7 @@ tools:
     mcp:
       name: "gemini-notebook-mcp"
       transport: "stdio"
-      command: "/home/cesar/.local/bin/notebooklm-mcp"
+      command: "notebooklm-mcp"
       args: []
       targets: ["claude", "codex", "antigravity"]
 

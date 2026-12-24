@@ -9,10 +9,10 @@ hosts:
       default: "~/.config/google-chrome/Default/Cookies"
       cuenta2: "~/.config/google-chrome/Profile 5/Cookies"
 
-  xeon-x99:
+  my-server:
     role: remote
     description: "Servidor headless 24/7 por SSH/Tailscale"
-    ssh_target: "cesar@xeon-x99"
+    ssh_target: "user@my-server"
     has_gui_browser: false
     remote_path_prefix: "$HOME/.local/bin"
     chrome_storage_mode: "file"
