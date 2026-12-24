@@ -38,6 +38,7 @@ ALLOWED_API_HOSTS = {"api.heygen.com"}
 _ALLOWED_EXECUTABLES: dict[str, list[str]] = {
     "claude": ["-p"],
     "codex": ["exec", "-"],
+    "gemini-ask": [],
 }
 
 #: Tiempo máximo por defecto de un paso.
@@ -154,33 +155,57 @@ def _parse_ref(text: str) -> tuple[str, str | None, str] | None:
     return None
 
 
+def _resolver_una_pasada(value: str, results: dict[str, dict]) -> tuple[str | None, bool]:
+    """Resuelve las plantillas de una cadena en una sola pasada."""
+    ref = _parse_ref(value)
+    if ref:
+        source, name, field = ref
+        step = results.get(name if name is not None else source)
+        if not step:
+            # un parámetro de línea de comando que no viene toma el valor por
+            # defecto de la acción; un paso que no existe es un error
+            if source == "params" and name is None:
+                return None, True
+            return None, False
+        out = step.get("output") or {}
+        if field not in out:
+            if source == "params" and name is None:
+                return None, True
+            return None, False
+        resolved = out[field]
+        # una lista o un mapa no sirven como valor de un parámetro
+        if isinstance(resolved, (list, dict, tuple, set)):
+            return None, False
+        return str(resolved), True
+
+    def _sub(match: re.Match[str]) -> str:
+        nuevo, ok = _resolver_una_pasada(match.group(0), results)
+        return nuevo if ok and nuevo is not None else match.group(0)
+
+    return _TEMPLATE.sub(_sub, value), True
+
+
 def _resolve(value: Any, results: dict[str, dict]) -> Any:
     """Sustituye `{{steps.<paso>.<campo>}}` por el valor del paso anterior.
+
+    Se resuelve en varias pasadas: un parámetro de línea de comando puede
+    traer dentro la referencia a un paso anterior (`--param prompt="{{steps.X.y}}"`).
 
     Devuelve `(valor, resuelto)`: si la plantilla no se puede resolver, el
     valor queda como `None` y `resuelto` es False.
     """
     if isinstance(value, str):
-        ref = _parse_ref(value)
-        if ref:
-            source, name, field = ref
-            step = results.get(name if name is not None else source)
-            if not step:
+        texto = value
+        for _ in range(3):
+            nuevo, ok = _resolver_una_pasada(texto, results)
+            if not ok:
                 return None, False
-            out = step.get("output") or {}
-            if field not in out:
-                return None, False
-            resolved = out[field]
-            # una lista o un mapa no sirven como valor de un parámetro
-            if isinstance(resolved, (list, dict, tuple, set)):
-                return None, False
-            return resolved, True
-
-        def _sub(match: re.Match[str]) -> str:
-            replaced, ok = _resolve(match.group(0), results)
-            return str(replaced) if ok else match.group(0)
-
-        return _TEMPLATE.sub(_sub, value), True
+            if nuevo is None:
+                return None, True
+            if nuevo == texto:
+                break
+            texto = nuevo
+        return texto, True
     if isinstance(value, dict):
         resolved = True
         out_dict = {}
@@ -344,16 +369,20 @@ def _action_nlm_query(ctx: dict) -> dict:
     res = _run(argv, timeout=LONG_TIMEOUT)
     answer = res["stdout"]
     parsed: Any = answer
+    texto = answer
     if res["ok"]:
         try:
             parsed = json.loads(answer)
         except (ValueError, TypeError):
             parsed = answer
+        if isinstance(parsed, dict):
+            # la respuesta del cuaderno es un objeto: para interpolar va el texto
+            texto = str(parsed.get("answer", answer))
     return {
         "ok": res["ok"],
         "cmd": argv,
         "detail": res["stderr"] if not res["ok"] else "respuesta obtenida",
-        "output": {"answer": parsed, "notebook": notebook},
+        "output": {"answer": texto, "raw": parsed, "notebook": notebook},
     }
 
 

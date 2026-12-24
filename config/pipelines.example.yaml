@@ -90,6 +90,7 @@ pipelines:
       params:
         prompt: '{{params.prompt}}'
         out: '{{params.report}}'
+        executable: '{{params.executable}}'
     - name: Subir la propuesta
       tool: rclone
       action: rclone_copy

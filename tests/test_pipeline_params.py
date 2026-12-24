@@ -56,6 +56,21 @@ def test_un_parametro_que_falta_falla_con_motivo(calls):
     }
     result = pipelines.run_pipeline("demo", cfg, TOOLS, params={})
     assert result["steps"][0]["ok"] is False
+    assert "remote" in result["steps"][0]["detail"]
+
+
+def test_un_paso_anterior_inexistente_rompe_la_pipeline(calls):
+    cfg = {
+        "pipelines": {
+            "demo": {
+                "steps": [
+                    {"name": "ls", "tool": "rclone", "action": "rclone_ls", "params": {"remote": "{{steps.fantasma.x}}"}}
+                ]
+            }
+        }
+    }
+    result = pipelines.run_pipeline("demo", cfg, TOOLS)
+    assert result["steps"][0]["ok"] is False
     assert "resolver" in result["steps"][0]["detail"]
 
 
@@ -81,3 +96,19 @@ def test_las_etapas_en_paralelo_se_reportan_por_etapa(calls):
     assert {r["step"] for r in result["stages"][0]["steps"]} == {"a", "b"}
     assert len(result["steps"]) == 2
     assert sorted(calls[0]) == sorted(calls[1]) or calls[0] != calls[1]
+
+
+def test_un_parametro_que_contiene_una_referencia_a_un_paso_se_resuelve(calls):
+    """El prompt llega por línea de comando y dentro trae la referencia a un paso."""
+    steps = [
+        {"name": "contexto", "tool": "notebooklm", "action": "nlm_query",
+         "params": {"notebook": "Biblia_Maestra", "question": "servicios"}},
+        {"name": "redactar", "tool": "notebooklm", "action": "draft_report",
+         "params": {"prompt": "{{params.prompt}}", "out": "{{params.report}}"}},
+    ]
+    cfg = {"pipelines": {"demo": {"steps": steps}}}
+    resultado = pipelines.run_pipeline(
+        "demo", cfg, TOOLS, params={"prompt": "Contexto: {{steps.contexto.answer}}", "report": "/tmp/x.md"}
+    )
+    assert resultado["steps"][1]["ok"] is True
+    assert "{{steps" not in resultado["steps"][1].get("detail", "")
