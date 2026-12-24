@@ -12,12 +12,12 @@ pipelines:
       tool: notebooklm
       action: nlm_sync
       params:
-        notebook: CAS Graneros - Manuales
+        notebook: CAS-Graneros-Manuales
     - name: Consultar el manual
       tool: notebooklm
       action: nlm_query
       params:
-        notebook: CAS Graneros - Manuales
+        notebook: CAS-Graneros-Manuales
         question: '{{params.question}}'
   design_to_video:
     description: Canva (diseño) -> HeyGen (video) -> Drive (entrega)
@@ -66,7 +66,7 @@ pipelines:
       tool: notebooklm
       action: nlm_query
       params:
-        notebook: CAS Graneros - Manuales
+        notebook: CAS-Graneros-Manuales
         question: '{{params.question}}'
     - name: Subir el informe
       tool: rclone
