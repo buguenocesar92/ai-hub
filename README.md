@@ -23,6 +23,15 @@ son las plantillas públicas. `ai-hub init` crea la configuración desde cero si
 
 ### Con Docker
 
+La imagen se publica sola en cada push a `main`:
+
+```bash
+docker pull ghcr.io/buguenocesar92/ai-hub:latest
+docker run --rm -v ~/.config/ai-hub:/home/app/.config/ai-hub ghcr.io/buguenocesar92/ai-hub:latest doctor
+```
+
+O con compose, que además monta el Drive y el registro de MCP:
+
 ```bash
 docker compose run --rm ai-hub doctor
 ```

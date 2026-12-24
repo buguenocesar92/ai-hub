@@ -13,8 +13,10 @@ Seguridad:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import shlex
 import subprocess
@@ -30,8 +32,13 @@ from ai_hub.auth.common import redact
 #: cabecera: mandarla a otro host sería filtrarla.
 ALLOWED_API_HOSTS = {"api.heygen.com"}
 
-#: Ejecutables que se pueden lanzar desde un pipeline: sin rutas ni banderas.
-_EXECUTABLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+#: Ejecutables que un pipeline puede usar para redactar, con sus argumentos
+#: fijos. Lista blanca: un ejecutable cualquiera interpretaría el prompt
+#: con otra semántica (y `-p` no significa lo mismo en todos).
+_ALLOWED_EXECUTABLES: dict[str, list[str]] = {
+    "claude": ["-p"],
+    "codex": ["exec", "-"],
+}
 
 #: Tiempo máximo por defecto de un paso.
 DEFAULT_TIMEOUT = 60
@@ -45,10 +52,22 @@ _TEMPLATE = re.compile(r"\{\{([^{}]+)\}\}")
 # --------------------------------------------------------------------------- #
 # utilidades
 # --------------------------------------------------------------------------- #
-def _run(argv: list[str], timeout: int = DEFAULT_TIMEOUT, env: dict[str, str] | None = None) -> dict[str, Any]:
+def _run(
+    argv: list[str],
+    timeout: int = DEFAULT_TIMEOUT,
+    env: dict[str, str] | None = None,
+    stdin: str | None = None,
+) -> dict[str, Any]:
     """Ejecuta un argv y devuelve un resumen (nunca imprime nada)."""
     try:
-        res = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=env)
+        res = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+            input=stdin,
+        )
     except FileNotFoundError:
         return {"ok": False, "returncode": 127, "stdout": "", "stderr": f"binario no encontrado: {argv[0]}"}
     except subprocess.TimeoutExpired:
@@ -61,6 +80,45 @@ def _run(argv: list[str], timeout: int = DEFAULT_TIMEOUT, env: dict[str, str] | 
         "stdout": redact(res.stdout.strip()),
         "stderr": redact(res.stderr.strip()),
     }
+
+
+def _directorios_de_salida() -> list[Path]:
+    """Directorios donde un pipeline puede dejar un archivo generado."""
+    override = os.environ.get("AI_HUB_OUTPUT_DIR")
+    bases = [
+        Path.cwd(),
+        Path(tempfile.gettempdir()),
+        Path("~/.cache/ai-hub").expanduser(),
+    ]
+    if override:
+        bases.insert(0, Path(override).expanduser())
+    return bases
+
+
+def _ruta_de_salida_segura(valor: str) -> tuple[Path | None, str]:
+    """Resuelve la ruta de salida y la confina a los directorios permitidos.
+
+    Devuelve `(ruta, "")` si es válida, o `(None, motivo)` si se sale del
+    perímetro: un `out` tomado de un parámetro no puede escribir fuera.
+    """
+    destino = Path(str(valor)).expanduser()
+    try:
+        destino = destino.resolve()
+    except OSError as exc:
+        return None, f"no se pudo resolver la ruta: {exc}"
+    for base in _directorios_de_salida():
+        try:
+            base_resuelto = base.resolve()
+        except OSError:
+            continue
+        if destino == base_resuelto or base_resuelto in destino.parents:
+            break
+    else:
+        permitidos = ", ".join(str(b) for b in _directorios_de_salida())
+        return None, f"la ruta de salida está fuera de los directorios permitidos ({permitidos})"
+    if destino.is_symlink():
+        return None, "la ruta de salida es un enlace simbólico: se rechaza"
+    return destino, ""
 
 
 def _api_base(params: dict) -> str:
@@ -471,26 +529,32 @@ def _action_heygen_download(ctx: dict) -> dict:
     video_url = (data or {}).get("video_url") or (payload.get("video_url") if isinstance(payload, dict) else None)
     if not video_url:
         return {"ok": False, "cmd": cmd, "detail": "la API no devolvió una URL de video todavía"}
-    destination = Path(out).expanduser()
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    destino, motivo = _ruta_de_salida_segura(out)
+    if destino is None:
+        return {"ok": False, "cmd": cmd, "detail": motivo}
+    destino.parent.mkdir(parents=True, exist_ok=True)
     try:
         with urllib.request.urlopen(video_url, timeout=LONG_TIMEOUT) as response:
-            destination.write_bytes(response.read())
+            datos = response.read()
+        descriptor = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(descriptor, "wb") as f:
+            f.write(datos)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         return {"ok": False, "cmd": cmd, "detail": f"no se pudo descargar el video: {exc}"}
     return {
         "ok": True,
         "cmd": cmd,
-        "detail": f"video descargado a {destination}",
-        "output": {"video_id": video_id, "path": str(destination)},
+        "detail": f"video descargado a {destino}",
+        "output": {"video_id": video_id, "path": str(destino)},
     }
 
 
 def _action_draft_report(ctx: dict) -> dict:
     """Redacta un documento con un LLM de línea de comandos.
 
-    A diferencia de `shell`, no hay shell: se invoca un ejecutable fijo con un
-    argv, así que un parámetro del usuario nunca se interpreta como comando.
+    No hay shell y el ejecutable es de lista blanca: un parámetro del usuario
+    nunca se interpreta como comando. El prompt viaja por stdin, para que no
+    quede en el argv ni en el informe del paso.
     """
     params = ctx["params"]
     prompt = params.get("prompt")
@@ -499,24 +563,36 @@ def _action_draft_report(ctx: dict) -> dict:
     if missing:
         return {"ok": False, "detail": f"falta el parámetro '{missing}'", "cmd": None}
     executable = str(params.get("executable") or "claude")
-    if not _EXECUTABLE_RE.match(executable):
-        return {"ok": False, "detail": f"ejecutable no válido: {executable!r}", "cmd": None}
-    argv = [executable, "-p", str(prompt)]
+    if executable not in _ALLOWED_EXECUTABLES:
+        return {
+            "ok": False,
+            "detail": f"ejecutable no permitido: {executable!r} (admitidos: {', '.join(sorted(_ALLOWED_EXECUTABLES))})",
+            "cmd": None,
+        }
+    argv = [executable, *_ALLOWED_EXECUTABLES[executable]]
     if ctx["dry_run"]:
         return {"ok": True, "cmd": argv, "dry_run": True, "detail": "dry-run"}
     if not shutil.which(executable):
         return {"ok": False, "cmd": argv, "detail": f"el ejecutable '{executable}' no está en el PATH"}
-    res = _run(argv, timeout=LONG_TIMEOUT)
+    res = _run(argv, timeout=LONG_TIMEOUT, stdin=str(prompt))
     if not res["ok"]:
         return {"ok": False, "cmd": argv, "detail": res["stderr"] or "el modelo no devolvió salida"}
-    destination = Path(str(out)).expanduser().resolve()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(res["stdout"] + "\n", encoding="utf-8")
+    destino, motivo = _ruta_de_salida_segura(out)
+    if destino is None:
+        return {"ok": False, "cmd": argv, "detail": motivo}
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # O_NOFOLLOW: no se sigue un enlace simbólico puesto en el camino
+        descriptor = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    except OSError as exc:
+        return {"ok": False, "cmd": argv, "detail": f"no se pudo escribir el documento: {exc}"}
+    with os.fdopen(descriptor, "w", encoding="utf-8") as f:
+        f.write(res["stdout"] + "\n")
     return {
         "ok": True,
         "cmd": argv,
-        "detail": f"documento escrito en {destination}",
-        "output": {"path": str(destination)},
+        "detail": f"documento escrito en {destino}",
+        "output": {"path": str(destino)},
     }
 
 

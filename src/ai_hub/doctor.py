@@ -130,6 +130,30 @@ def _auth_ok(auth_info: dict) -> bool:
     return False
 
 
+def _detalle_breve(bruto: str) -> str:
+    """Resume la salida de un comando en una línea legible para la tabla."""
+    if not bruto:
+        return "sin salida"
+    # algunas CLIs devuelven JSON de error: se busca el mensaje
+    if bruto.startswith("{"):
+        try:
+            datos = json.loads(bruto)
+        except ValueError:
+            datos = None
+        if isinstance(datos, dict):
+            error = datos.get("error")
+            if isinstance(error, dict):
+                mensaje = error.get("message") or error.get("code")
+            else:
+                mensaje = error
+            if isinstance(datos.get("ok"), bool) and datos["ok"] is False:
+                mensaje = mensaje or datos.get("code")
+            if mensaje:
+                bruto = str(mensaje)
+    primera = bruto.splitlines()[0] if bruto else "sin salida"
+    return primera[:120] + ("…" if len(primera) > 120 else "")
+
+
 def run_doctor(tools_cfg: dict, hosts_cfg: dict, dry_run: bool = False) -> dict:
     """Diagnóstico de herramientas y hosts."""
     from ai_hub.sync.ssh_sync import SSHSyncEngine
@@ -158,7 +182,10 @@ def run_doctor(tools_cfg: dict, hosts_cfg: dict, dry_run: bool = False) -> dict:
                 try:
                     res = subprocess.run(check_cmd, capture_output=True, text=True, timeout=30)
                     cmd_ok = res.returncode == 0
-                    cmd_detail = "OK" if cmd_ok else (res.stderr.strip() or res.stdout.strip() or f"exit {res.returncode}")
+                    if cmd_ok:
+                        cmd_detail = "OK"
+                    else:
+                        cmd_detail = _detalle_breve(res.stderr.strip() or res.stdout.strip())
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     cmd_detail = f"{type(exc).__name__}: {exc}"
 
