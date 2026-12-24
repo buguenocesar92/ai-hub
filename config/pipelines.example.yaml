@@ -61,7 +61,7 @@ pipelines:
       action: rclone_ls
       params:
         remote: 'drive:'
-        path: 04_Municipal_Graneros/
+        path: Hefesto_NextIA_Organizado/04_Municipal_Graneros/
     - name: Consultar el manual CAS
       tool: notebooklm
       action: nlm_query
@@ -73,7 +73,7 @@ pipelines:
       action: rclone_copy
       params:
         src: '{{params.report}}'
-        dst: drive:04_Municipal_Graneros/Informes/
+        dst: drive:Hefesto_NextIA_Organizado/04_Municipal_Graneros/Informes/
   proposal_factory:
     description: 'Propuesta comercial: contexto real + redacción con IA + entrega
       en Drive'

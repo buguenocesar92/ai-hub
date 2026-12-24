@@ -41,7 +41,7 @@ def test_un_parametro_de_linea_de_comando_llega_al_paso(calls):
     }
     result = pipelines.run_pipeline("demo", cfg, TOOLS, params={"remote": "gdrive_main:", "path": "Informes/"})
     assert result["steps"][0]["ok"] is True
-    assert calls[0] == ["rclone", "lsd", "gdrive_main:Informes/"]
+    assert calls[0] == ["rclone", "lsf", "gdrive_main:Informes/"]
 
 
 def test_un_parametro_que_falta_falla_con_motivo(calls):

@@ -178,12 +178,16 @@ def _action_doctor(ctx: dict) -> dict:
 
 
 def _action_rclone_ls(ctx: dict) -> dict:
-    """Lista el contenido de un remoto de Drive."""
+    """Lista los archivos de un remoto de Drive.
+
+    Usa `lsf` (archivos) y no `lsd` (directorios): las carpetas del workspace
+    guardan documentos, no subcarpetas.
+    """
     remote = ctx["params"].get("remote")
     if not remote:
         return {"ok": False, "detail": "falta el parámetro 'remote'", "cmd": None}
     path = ctx["params"].get("path") or ""
-    argv = ["rclone", "lsd", f"{remote}{path}"]
+    argv = ["rclone", "lsf", f"{remote}{path}"]
     if ctx["dry_run"]:
         return {"ok": True, "cmd": argv, "dry_run": True, "detail": "dry-run"}
     res = _run(argv, timeout=LONG_TIMEOUT)
