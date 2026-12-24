@@ -5,15 +5,16 @@ dist/
 build/
 .venv/
 .uv/
+# credenciales: patrones precisos para no capturar código fuente
 *.cookie
 *.cookies
-*cookie*
-*token*
-*secret*
-*credentials*
+cookies.json
+*cookies.txt
 rclone.conf
 .env
 .env.*
+*credentials.json
+secrets/
 backups/
 *.bak
 *.tmp
