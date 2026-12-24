@@ -9,6 +9,7 @@ from typing import Any, Optional
 import typer
 from rich.console import Console
 from rich.table import Table
+from typer.core import TyperGroup
 
 from ai_hub import config, init as init_mod, skills as skills_mod, tools as tools_mod
 from ai_hub.auth import AUTH_TYPES, get_auth_handler, login_tool
@@ -20,7 +21,27 @@ from ai_hub.sync.ssh_sync import SSHSyncEngine
 app = typer.Typer(name="ai-hub", help="Navaja suiza CLI + MCP + Skills para infraestructura híbrida.")
 console = Console()
 
-auth_app = typer.Typer(name="auth", invoke_without_command=True, help="Estado e inicio de sesión por herramienta.")
+
+class AuthGroup(TyperGroup):
+    """Grupo que acepta `ai-hub auth <herramienta>` además de `ai-hub auth status <herramienta>`.
+
+    El parser del grupo se come el primer argumento antes de buscar un
+    subcomando; este grupo lo reescribe como `status` cuando el token no es un
+    subcomando conocido.
+    """
+
+    def parse_args(self, ctx, args):
+        if args and args[0] not in self.commands and not args[0].startswith("-"):
+            args = ["status", *args]
+        return super().parse_args(ctx, args)
+
+
+auth_app = typer.Typer(
+    name="auth",
+    cls=AuthGroup,
+    invoke_without_command=True,
+    help="Estado e inicio de sesión por herramienta.",
+)
 tools_app = typer.Typer(name="tools", help="Alta y baja de herramientas en config/tools.yaml.")
 skill_app = typer.Typer(name="skill", help="Skills del repo sincronizadas a los clientes de IA.")
 app.add_typer(auth_app)
@@ -202,13 +223,12 @@ def init(
 @auth_app.callback(invoke_without_command=True)
 def auth(
     ctx: typer.Context,
-    tool: Optional[str] = typer.Argument(None, help="Herramienta específica (opcional)."),
     as_json: bool = typer.Option(False, "--json", help="Salida JSON."),
 ):
     """Inspecciona el estado de autenticación (sin argumentos: todas)."""
     if ctx.invoked_subcommand is not None:
         return
-    _auth_status(tool, as_json)
+    _auth_status(None, as_json)
 
 
 @auth_app.command("status")

@@ -137,23 +137,52 @@ class SSHSyncEngine:
             return {"host": host_name, "mode": "local", "src": str(src), "dry_run": dry_run, "ok": True}
         if not src.exists():
             return {"host": host_name, "ok": False, "error": f"No existe el directorio de skills: {src}"}
-        cmd = [
-            "tar", "-C", str(src), "-cf", "-", ".",
-            "|", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
+        local_cmd = ["tar", "-C", str(src), "-cf", "-", "."]
+        remote_cmd = [
+            "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
             'mkdir -p "$HOME/.claude/skills" && tar -C "$HOME/.claude/skills" -xf -',
         ]
         if dry_run:
-            return {"host": host_name, "ssh_target": target, "cmd": cmd, "dry_run": True, "ok": True}
-        shell_cmd = " ".join(cmd)
-        res = subprocess.run(["bash", "-lc", shell_cmd], capture_output=True, text=True)
+            return {
+                "host": host_name,
+                "ssh_target": target,
+                "cmd": local_cmd + ["|"] + remote_cmd,
+                "dry_run": True,
+                "ok": True,
+            }
+        # La tubería se arma con dos procesos y sus argv: nada de shell con
+        # cadenas, que rompería con rutas que tengan espacios.
+        tar_proc = subprocess.Popen(
+            ["tar", "-C", str(src), "-cf", "-", "."],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            ssh_proc = subprocess.Popen(
+                [
+                    "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
+                    'mkdir -p "$HOME/.claude/skills" && tar -C "$HOME/.claude/skills" -xf -',
+                ],
+                stdin=tar_proc.stdout,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            tar_proc.stdout.close()
+            _, stderr = ssh_proc.communicate(timeout=180)
+            returncode = ssh_proc.returncode
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return {"host": host_name, "ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        finally:
+            tar_proc.wait()
         return {
             "host": host_name,
             "ssh_target": target,
-            "returncode": res.returncode,
-            "ok": res.returncode == 0,
+            "returncode": returncode,
+            "ok": returncode == 0,
             "src": str(src),
             "remote_dst": "$HOME/.claude/skills",
-            "stderr": res.stderr.strip(),
+            "stderr": (stderr or "").strip(),
         }
 
     # ------------------------------------------------------------------ #

@@ -1,27 +1,111 @@
 pipelines:
   research_to_notebook:
-    description: "Verifica Drive y NotebookLM para flujos de investigación"
+    description: 'Drive -> NotebookLM: sincroniza las fuentes del cuaderno y consulta'
     steps:
-      - name: "Verificar drive"
-        tool: "rclone"
-        action: "check"
-      - name: "Validar sesión notebooklm"
-        tool: "notebooklm"
-        action: "check"
-
+    - name: Listar manuales en Drive
+      tool: rclone
+      action: rclone_ls
+      params:
+        remote: 'drive:'
+        path: CAS Graneros - Manuales/
+    - name: Sincronizar fuentes del cuaderno
+      tool: notebooklm
+      action: nlm_sync
+      params:
+        notebook: CAS Graneros - Manuales
+    - name: Consultar el manual
+      tool: notebooklm
+      action: nlm_query
+      params:
+        notebook: CAS Graneros - Manuales
+        question: '{{params.question}}'
   design_to_video:
-    description: "Valida Canva CLI y HeyGen para flujos de diseño y video"
+    description: Canva (diseño) -> HeyGen (video) -> Drive (entrega)
     steps:
-      - name: "Verificar Canva CLI (--lite)"
-        tool: "canva"
-        action: "check"
-      - name: "Verificar HeyGen (CLI / MCP / API Key)"
-        tool: "heygen"
-        action: "check"
-
+    - name: Exportar diseño de Canva
+      tool: canva
+      action: canva_export
+      params:
+        design_id: '{{params.design_id}}'
+        format: '{{params.format}}'
+    - name: Generar el video
+      tool: heygen
+      action: heygen_video
+      params:
+        script: '{{params.script}}'
+        duration: '{{params.duration}}'
+    - name: Descargar el video
+      tool: heygen
+      action: heygen_download
+      params:
+        video_id: '{{steps.Generar el video.video_id}}'
+        out: '{{params.out}}'
+    - name: Subir el video a Drive
+      tool: rclone
+      action: rclone_copy
+      params:
+        src: '{{params.out}}'
+        dst: drive:02_Comercial_y_Ventas/Videos/
   full_infra_audit:
-    description: "Audita auth, MCPs y conectividad local + remota"
+    description: Audita auth, MCPs y conectividad local + remota
     steps:
-      - name: "Doctor local y remoto"
-        tool: "doctor"
-        action: "run"
+    - name: Doctor local y remoto
+      tool: doctor
+      action: doctor
+  muni_audit:
+    description: 'Auditoría municipal: manuales en Drive + consulta al manual CAS
+      + informe en Drive'
+    steps:
+    - name: Listar documentación municipal
+      tool: rclone
+      action: rclone_ls
+      params:
+        remote: 'drive:'
+        path: 04_Municipal_Graneros/
+    - name: Consultar el manual CAS
+      tool: notebooklm
+      action: nlm_query
+      params:
+        notebook: CAS Graneros - Manuales
+        question: '{{params.question}}'
+    - name: Subir el informe
+      tool: rclone
+      action: rclone_copy
+      params:
+        src: '{{params.report}}'
+        dst: drive:04_Municipal_Graneros/Informes/
+  proposal_factory:
+    description: 'Propuesta comercial: contexto real + redacción con IA + entrega
+      en Drive'
+    steps:
+    - name: Traer servicios y condiciones
+      tool: notebooklm
+      action: nlm_query
+      params:
+        notebook: Biblia_Maestra
+        question: '{{params.context_question}}'
+    - name: Redactar la propuesta
+      tool: notebooklm
+      action: shell
+      params:
+        command: '{{params.draft_command}}'
+    - name: Subir la propuesta
+      tool: rclone
+      action: rclone_copy
+      params:
+        src: '{{params.report}}'
+        dst: drive:02_Comercial_y_Ventas/Propuestas/
+  radar_daily:
+    description: 'Radar diario: procesa la bandeja de Drive y publica el informe'
+    steps:
+    - name: Listar la bandeja
+      tool: rclone
+      action: rclone_ls
+      params:
+        remote: 'drive:'
+        path: _INBOX_AI/
+    - name: Ejecutar el radar
+      tool: notebooklm
+      action: shell
+      params:
+        command: ~/.local/bin/ai-hub-radar

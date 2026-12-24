@@ -1,18 +1,15 @@
 hosts:
   thinkpad:
     role: local
-    description: "Lenovo ThinkPad E490 (Ubuntu) - navegador gráfico y extracción de cookies"
+    description: Lenovo ThinkPad E490 (Ubuntu) - navegador gráfico y extracción de
+      cookies
     ssh_target: null
     has_gui_browser: true
-    remote_path_prefix: "$HOME/.local/bin"
-    chrome_profiles:
-      default: "~/.config/google-chrome/Default/Cookies"
-      cuenta2: "~/.config/google-chrome/Profile 5/Cookies"
-
-  my-server:
+    remote_path_prefix: $HOME/.local/bin
+  xeon-x99:
     role: remote
-    description: "Servidor headless 24/7 por SSH/Tailscale"
-    ssh_target: "user@my-server"
+    description: Servidor headless 24/7 por SSH/Tailscale
+    ssh_target: usuario@servidor
     has_gui_browser: false
-    remote_path_prefix: "$HOME/.local/bin"
-    chrome_storage_mode: "file"
+    remote_path_prefix: $HOME/.local/bin
+    chrome_storage_mode: file

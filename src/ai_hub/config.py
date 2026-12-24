@@ -8,6 +8,7 @@ de las herramientas declaradas.
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,9 @@ from typing import Any
 import yaml
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-CONFIG_DIR = ROOT_DIR / "config"
+#: El directorio de configuración se puede mover con `AI_HUB_CONFIG_DIR`
+#: (lo usa la imagen Docker, que monta su propia configuración).
+CONFIG_DIR = Path(os.environ.get("AI_HUB_CONFIG_DIR", ROOT_DIR / "config")).expanduser()
 SKILLS_DIR = ROOT_DIR / "skills"
 
 #: Archivos de configuración conocidos y su nombre de clave raíz.
@@ -109,16 +112,31 @@ def secrets_dir() -> Path:
     return path
 
 
+#: Identificadores de herramienta admitidos: sin separadores ni rutas.
+_TOOL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def validate_tool_id(tool_id: str) -> str:
+    """Valida un identificador de herramienta antes de usarlo como nombre de archivo."""
+    if not isinstance(tool_id, str) or not _TOOL_ID_RE.match(tool_id):
+        raise ValueError(f"identificador de herramienta no válido: {tool_id!r}")
+    if tool_id in (".", ".."):
+        raise ValueError(f"identificador de herramienta no válido: {tool_id!r}")
+    return tool_id
+
+
 def env_file(tool_id: str) -> Path:
     """Archivo `.env` (600) donde vive la clave de una herramienta."""
-    path = secrets_dir() / f"{tool_id}.env"
+    path = secrets_dir() / f"{validate_tool_id(tool_id)}.env"
     return path
 
 
 def write_secret(tool_id: str, key: str, value: str) -> Path:
     """Guarda un secreto en el archivo `.env` de la herramienta, con modo 600.
 
-    El valor nunca se imprime ni se escribe dentro del repo.
+    El valor nunca se imprime ni se escribe dentro del repo. La escritura es
+    atómica: se crea un temporal con modo 600 y se renombra, para que no
+    exista una ventana con permisos abiertos ni un archivo a medias.
     """
     path = env_file(tool_id)
     lines: list[str] = []
@@ -126,11 +144,17 @@ def write_secret(tool_id: str, key: str, value: str) -> Path:
         lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
     kept = [ln for ln in lines if not ln.startswith(f"{key}=")]
     kept.append(f"{key}={value}")
-    path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    payload = "\n".join(kept) + "\n"
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    tmp = Path(tmp_name)
     try:
-        path.chmod(0o600)
-    except OSError:
-        pass
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(payload)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     return path
 
 

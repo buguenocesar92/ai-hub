@@ -1,0 +1,39 @@
+services:
+  ai-hub:
+    image: ghcr.io/${GITHUB_REPOSITORY:-buguenocesar92/ai-hub}:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-hub
+    # `init` y `auth login` son interactivos: sin tty no se pueden usar.
+    tty: true
+    stdin_open: true
+    environment:
+      - TZ=${TZ:-America/Santiago}
+      - HOME=/home/app
+      - AI_HUB_CONFIG_DIR=/home/app/.config/ai-hub/config
+      - RCLONE_CONFIG=/home/app/.config/rclone/rclone.conf
+      - CLAUDE_CONFIG_DIR=/home/app/.claude
+    volumes:
+      # Credenciales de Drive (solo lectura: el contenedor no las cambia).
+      - type: bind
+        source: ${HOME}/.config/rclone
+        target: /home/app/.config/rclone
+        read_only: true
+      # Configuración y secretos del hub (lectura/escritura: `init` y
+      # `auth login` escriben aquí).
+      - type: bind
+        source: ${HOME}/.config/ai-hub
+        target: /home/app/.config/ai-hub
+      # Registro de MCP de Claude Code, para que `ai-hub mcp status` vea lo
+      # que hay conectado en el host (solo lectura).
+      - type: bind
+        source: ${HOME}/.claude/.config.json
+        target: /home/app/.claude/.config.json
+        read_only: true
+      # Espacio de trabajo.
+      - type: bind
+        source: ./workspace
+        target: /workspace
+    working_dir: /workspace
+    command: ["doctor", "--json"]

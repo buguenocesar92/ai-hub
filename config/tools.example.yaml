@@ -1,89 +1,140 @@
 tools:
   rclone:
-    name: "Google Drive (rclone)"
-    auth_type: "oauth_file"
+    name: Google Drive (rclone)
+    auth_type: oauth_file
     auth_config:
-      local_path: "~/.config/rclone/rclone.conf"
-      remote_path: "~/.config/rclone/rclone.conf"
+      local_path: ~/.config/rclone/rclone.conf
+      remote_path: ~/.config/rclone/rclone.conf
+      login_cmd:
+      - rclone
+      - config
+      - reconnect
+      - 'drive:'
+      - drive
       reconnect_port_check: 53682
-      reconnect_port_hint: "El puerto 53682 suele estar ocupado por VS Code; libéralo antes de reconectar."
+      reconnect_port_hint: El puerto 53682 suele estar ocupado por VS Code; libéralo
+        antes de reconectar.
     remotes:
-      - "gdrive_main:"
-      - "gdrive_edu2:"
-      - "DriveUnion:"
-    check_cmd: ["rclone", "lsd", "gdrive_main:"]
+    - 'drive:'
+    - 'drive2:'
+    - 'driveunion:'
+    check_cmd:
+    - rclone
+    - lsd
+    - 'drive:'
     mcp: null
-
   notebooklm:
-    name: "Gemini Notebook / NotebookLM (nlm)"
-    auth_type: "chrome_cookie"
+    name: Gemini Notebook / NotebookLM (nlm)
+    auth_type: chrome_cookie
     auth_config:
-      profiles:
-        default: "Default"
-        cuenta2: "Profile 5"
-      sync_script: "~/.local/bin/nlm-sync"
+      login_cmd:
+      - nlm
+      - auth
+      - refresh
+      - --http-only
+      storage: file
+      storage_hint: 'El Xeon no tiene keystore disponible: nlm guarda la sesión en
+        ~/.notebooklm-mcp-cli/ (700).'
     known_notebooks:
-      - "Biblia_Maestra"
-      - "CAS Graneros - Manuales"
-    check_cmd: ["nlm", "login", "--check"]
+    - Biblia_Maestra
+    - CAS Graneros - Manuales
+    check_cmd:
+    - nlm
+    - login
+    - --check
     mcp:
-      name: "gemini-notebook-mcp"
-      transport: "stdio"
-      command: "notebooklm-mcp"
+      name: gemini-notebook-mcp
+      transport: stdio
+      command: notebooklm-mcp
       args: []
-      targets: ["claude", "codex", "antigravity"]
-
+      targets:
+      - claude
+      - codex
+      - antigravity
   gemini_web:
-    name: "Gemini Web MCP & gemini-ask"
-    auth_type: "chrome_cookie"
+    name: Gemini Web MCP & gemini-ask
+    auth_type: chrome_cookie
     auth_config:
-      profiles:
-        default: "Default"
-        cuenta2: "Profile 5"
-      sync_script: "~/.local/bin/gemini-sync"
-    check_cmd: ["which", "gemini-ask"]
+      bridge_config: ~/.gemini-web-bridge/config.json
+    check_cmd:
+    - which
+    - gemini-ask
     mcp:
       gemini:
-        name: "gemini"
-        transport: "stdio"
-        command: "uv"
-        args: ["run", "--python", "3.12", "--with", "gemini-webapi-mcp", "gemini-webapi-mcp"]
-        targets: ["claude"]
+        name: gemini
+        transport: stdio
+        command: uv
+        args:
+        - run
+        - --python
+        - '3.12'
+        - --with
+        - gemini-webapi-mcp
+        - gemini-webapi-mcp
+        targets:
+        - claude
       gemini2:
-        name: "gemini2"
-        transport: "stdio"
-        command: "uv"
-        args: ["run", "--python", "3.12", "--with", "gemini-webapi-mcp", "gemini-webapi-mcp"]
-        targets: ["claude"]
-
+        name: gemini2
+        transport: stdio
+        command: uv
+        args:
+        - run
+        - --python
+        - '3.12'
+        - --with
+        - gemini-webapi-mcp
+        - gemini-webapi-mcp
+        targets:
+        - claude
   canva:
-    name: "Canva CLI & MCP"
-    auth_type: "oauth_http"
+    name: Canva CLI & MCP
+    auth_type: oauth_http
     auth_config:
-      cli_cmd: "canva"
-      default_flags: ["--lite"]
+      cli_cmd: canva
+      login_cmd:
+      - canva
+      - login
+      - --mode
+      - manual
+      default_flags:
+      - --lite
       supports_profile: true
-      mcp_url: "https://mcp.canva.com/mcp"
-      mcp_transport: "http"
-    check_cmd: ["canva", "api", "designs", "list", "--lite"]
+      mcp_url: https://mcp.canva.com/mcp
+      mcp_transport: http
+      install_hint: npm install -g @canva/cli@2.21.1
+    check_cmd:
+    - canva
+    - api
+    - designs
+    - list
+    - --lite
     mcp:
-      name: "canva"
-      transport: "http"
-      url: "https://mcp.canva.com/mcp"
-      targets: ["claude"]
-
+      name: canva
+      transport: http
+      url: https://mcp.canva.com/mcp
+      targets:
+      - claude
   heygen:
-    name: "HeyGen MCP, CLI & REST v3"
-    auth_type: "api_key"
+    name: HeyGen MCP, CLI & REST v3
+    auth_type: api_key
     auth_config:
-      env_var: "HEYGEN_API_KEY"
-      cli_cmd: "heygen-cli"
-      api_base_v3: "https://api.heygen.com/v3"
-      mcp_url: "https://mcp.heygen.com/mcp/v1/"
-      mcp_transport: "http"
-    check_cmd: ["which", "heygen-cli"]
+      env_var: HEYGEN_API_KEY
+      cli_cmd: heygen
+      login_cmd:
+      - heygen
+      - auth
+      - login
+      - --api-key
+      api_base_v3: https://api.heygen.com/v3
+      mcp_url: https://mcp.heygen.com/mcp/v1/
+      mcp_transport: http
+      install_hint: curl -fsSL https://static.heygen.ai/cli/install.sh | bash
+    check_cmd:
+    - which
+    - heygen
     mcp:
-      name: "heygen"
-      transport: "http"
-      url: "https://mcp.heygen.com/mcp/v1/"
-      targets: ["claude"]
+      name: heygen
+      transport: http
+      url: https://mcp.heygen.com/mcp/v1/
+      targets:
+      - claude

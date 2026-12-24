@@ -1,0 +1,35 @@
+# Git y CI
+.git/
+.github/
+.gitignore
+
+# Entornos virtuales y cachés de Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+.venv/
+venv/
+*.env
+.env.*
+
+# Configuración local: nunca entra en la imagen (son datos del host)
+config/tools.yaml
+config/hosts.yaml
+config/pipelines.yaml
+secrets/
+*.pem
+*.key
+*credentials*
+
+# Ruido del host
+workspace/
+systemd/
+*.log
+.DS_Store

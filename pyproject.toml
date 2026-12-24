@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ai-hub"
-version = "0.1.0"
+version = "0.2.0"
 description = "CLI + MCP + Skills unificado para infraestructura híbrida (ThinkPad + Xeon X99)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,8 +14,17 @@ dependencies = [
     "pyyaml>=6.0.1",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
 [project.scripts]
 ai-hub = "ai_hub.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ai_hub"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

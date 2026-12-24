@@ -9,6 +9,7 @@ la capacidad real.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -25,10 +26,11 @@ ROLES = {
     "heygen": "video",
 }
 
-#: Dónde vive cada cliente MCP.
+#: Dónde vive cada cliente MCP. `CLAUDE_CONFIG_DIR` es la variable que usa
+#: Claude Code, así el contenedor puede apuntar a su propio registro.
 MCP_CLIENTS = {
-    "claude": Path("~/.claude/.config.json").expanduser(),
-    "codex": Path("~/.codex/config.toml").expanduser(),
+    "claude": Path(os.environ.get("CLAUDE_CONFIG_DIR", "~/.claude")).expanduser() / ".config.json",
+    "codex": Path(os.environ.get("CODEX_HOME", "~/.codex")).expanduser() / "config.toml",
     "antigravity": Path("~/.gemini/antigravity/mcp_config.json").expanduser(),
 }
 

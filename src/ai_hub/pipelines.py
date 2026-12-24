@@ -23,6 +23,11 @@ import urllib.request
 from typing import Any, Callable
 
 from ai_hub import config
+from ai_hub.auth.common import redact
+
+#: Hosts a los que se puede enviar la clave de una API. La clave viaja en una
+#: cabecera: mandarla a otro host sería filtrarla.
+ALLOWED_API_HOSTS = {"api.heygen.com"}
 
 #: Tiempo máximo por defecto de un paso.
 DEFAULT_TIMEOUT = 60
@@ -49,9 +54,24 @@ def _run(argv: list[str], timeout: int = DEFAULT_TIMEOUT, env: dict[str, str] | 
     return {
         "ok": res.returncode == 0,
         "returncode": res.returncode,
-        "stdout": res.stdout.strip(),
-        "stderr": res.stderr.strip(),
+        "stdout": redact(res.stdout.strip()),
+        "stderr": redact(res.stderr.strip()),
     }
+
+
+def _api_base(params: dict) -> str:
+    """Valida la base de la API antes de enviarle una clave.
+
+    Solo HTTPS y solo los hosts declarados: mandar la clave a un host
+    elegido por un config manipulado sería filtrarla.
+    """
+    from urllib.parse import urlparse
+
+    base = params.get("api_base") or "https://api.heygen.com/v3"
+    parsed = urlparse(base)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_API_HOSTS:
+        raise ValueError(f"base de API no permitida: {base}")
+    return base.rstrip("/")
 
 
 def _parse_ref(text: str) -> tuple[str, str | None, str] | None:
@@ -357,6 +377,10 @@ def _action_heygen_video(ctx: dict) -> dict:
             "detail": "no hay CLI de HeyGen ni clave guardada: ejecuta 'ai-hub auth login heygen'",
         }
     base = params.get("api_base") or "https://api.heygen.com/v3"
+    try:
+        base = _api_base(params)
+    except ValueError as exc:
+        return {"ok": False, "cmd": None, "detail": str(exc)}
     body = {
         "model": params.get("model") or "heygen-video-1",
         "mode": "text_to_video",
@@ -415,6 +439,10 @@ def _action_heygen_download(ctx: dict) -> dict:
             "detail": "no hay clave de HeyGen guardada: ejecuta 'ai-hub auth login heygen'",
         }
     base = params.get("api_base") or "https://api.heygen.com/v3"
+    try:
+        base = _api_base(params)
+    except ValueError as exc:
+        return {"ok": False, "cmd": None, "detail": str(exc)}
     url = f"{base}/videos/{video_id}"
     cmd = ["curl", "-H", "X-Api-Key: ***", url]
     if ctx["dry_run"]:
