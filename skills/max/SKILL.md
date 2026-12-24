@@ -32,6 +32,10 @@ lista por MCP aunque su CLI no exista en el equipo.
 
 ## 3. Flujos encadenados (un comando)
 
+**Gotcha de Drive:** hay dos carpetas `04_Municipal_Graneros` en `gdrive_main:`. La de la raíz está **vacía**;
+la que tiene los 8 documentos cuelga de `Hefesto_NextIA_Organizado/04_Municipal_Graneros`. rclone resuelve
+por nombre, no por ID: usar la ruta anidada o el pipeline audita cero documentos.
+
 `ai-hub pipeline <nombre> --param clave=valor` ejecuta un flujo completo. Los pipelines vivos:
 
 | Pipeline | Qué encadena |
