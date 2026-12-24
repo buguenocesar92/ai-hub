@@ -21,7 +21,7 @@ def calls(monkeypatch):
     return recorded
 
 
-TOOLS = {"tools": {"rclone": {"check_cmd": ["rclone", "lsd", "gdrive_main:"]}}}
+TOOLS = {"tools": {"rclone": {"check_cmd": ["rclone", "lsd", "gdrive_main:"]}, "notebooklm": {"check_cmd": ["nlm", "login", "--check"]}}}
 
 
 def test_un_parametro_de_linea_de_comando_llega_al_paso(calls):
